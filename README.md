@@ -1,6 +1,6 @@
-# OmniNetwork_Optimizer 🚀
+# OmniEye 🚀
 
-An interactive network optimization workbench and full-stack AI orchestrator designed to optimize, configure, and maintain highly stable WireGuard tunnels, SSH connections, and Cloudflare Secure Tunnels. Featuring bulk node orchestration, automatic NAT keepalive tuning, and failover diagnostics.
+An interactive network and video optimization workbench and full-stack AI orchestrator designed to optimize, configure, and maintain highly stable WireGuard tunnels, SSH connections, and Cloudflare Secure Tunnels. Featuring bulk node orchestration, automatic NAT keepalive tuning, and failover diagnostics.
 
 ---
 
@@ -31,7 +31,7 @@ Once started, open your browser to **`http://localhost:3000`** to access the com
 1. **Extract the ZIP** file containing the application on your laptop.
 2. Open your terminal (Terminal on macOS/Linux, PowerShell or Command Prompt on Windows) and navigate into the extracted directory:
    ```bash
-   cd OmniNetwork_Optimizer
+   cd OmniEye
    ```
 3. **Configure Environment Secrets** (Optional - for the AI Diagnostic Agent):
    Create a `.env` file in the root directory based on the `.env.example` file:
@@ -66,7 +66,7 @@ npm run start
 
 ### 📱 Mobile Installation (iOS & Android)
 
-Since **OmniNetwork_Optimizer** is built using a highly responsive, mobile-first design, you can run and install it directly on any major phone with full uninhibited capability.
+Since **OmniEye** is built using a highly responsive, mobile-first design, you can run and install it directly on any major phone with full uninhibited capability.
 
 #### Method A: Local Network Sharing (Easiest)
 1. Ensure your laptop and phone are connected to the **same Wi-Fi network**.

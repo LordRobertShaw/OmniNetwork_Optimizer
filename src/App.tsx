@@ -36,7 +36,11 @@ import {
   X,
   Lock,
   Unlock,
-  Camera
+  Camera,
+  Eye,
+  EyeOff,
+  Trash2,
+  Tv
 } from "lucide-react";
 import { PRESET_SEGMENTS, CodeSegment, ConfigType, ConfigVariable } from "./types";
 import { User } from "firebase/auth";
@@ -45,11 +49,14 @@ import {
   googleSignIn,
   logout,
   initAuth,
-  getAccessToken
+  getAccessToken,
+  setAccessToken
 } from "./firebase";
 import KeepNotesWorkspace from "./components/KeepNotesWorkspace";
 import ContactsAlertsWorkspace from "./components/ContactsAlertsWorkspace";
-import { NetworkOverviewDashboard, HeartbeatWidget, MigrationPortal } from "./components/NetworkDashboardExpansion";
+import { NetworkOverviewDashboard, HeartbeatWidget, MigrationPortal, NetworkSecuritySentinel, SovereignTelemetrySystemology } from "./components/NetworkDashboardExpansion";
+import OmniBrandLogoLaboratory from "./components/OmniBrandLogoLaboratory";
+import CoverScreen from "./components/CoverScreen";
 
 interface Message {
   role: "user" | "assistant";
@@ -60,9 +67,30 @@ export default function App() {
   // Navigation workspace tab
   const [currentTab, setCurrentTab] = useState<"network" | "keep" | "contacts" | "expansion">("network");
   
+  // Cover / Intro Video Screen state
+  const [showCoverScreen, setShowCoverScreen] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("omni_show_cover_screen");
+      return saved !== "false";
+    }
+    return true;
+  });
+  const [coverVideoUrl, setCoverVideoUrl] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("omni_cover_video_url") || "/intro_video.mp4";
+    }
+    return "/intro_video.mp4";
+  });
+
+  const handleSaveVideoUrl = (url: string) => {
+    setCoverVideoUrl(url);
+    localStorage.setItem("omni_cover_video_url", url);
+  };
+  
   // Auth state
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   // OS Detection & Manual Overrides
   const [selectedOS, setSelectedOS] = useState<"linux" | "ubuntu" | "windows" | "unix" | "pulse" | "apple">("linux");
@@ -84,19 +112,42 @@ export default function App() {
 
   const handleLogin = async () => {
     try {
+      setAuthError(null);
       const result = await googleSignIn();
       if (result) {
         setUser(result.user);
       }
-    } catch (err) {
-      console.error("Login failed:", err);
+    } catch (err: any) {
+      if (err?.code === "auth/popup-closed-by-user" || err?.message?.includes("popup-closed-by-user")) {
+        setAuthError("The sign-in popup was closed or blocked. If you are using a preview sandbox, please use 'Simulated Demo Mode' to immediately access the workspaces offline.");
+        console.warn("Authentication popup closed by user or blocked. Handled gracefully.");
+      } else {
+        setAuthError(err?.message || "An unexpected error occurred during Google Sign In.");
+        console.error("Login failed:", err);
+      }
     }
+  };
+
+  const handleDemoLogin = () => {
+    setAuthError(null);
+    const mockUser = {
+      uid: "demo-analyst-99",
+      email: "analyst@omnieye.demo",
+      displayName: "Demo Security Analyst",
+      photoURL: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
+      emailVerified: true,
+      providerData: [{ providerId: "google.com", email: "analyst@omnieye.demo" }]
+    } as any;
+    
+    setAccessToken("mock-demo-access-token-xyz123");
+    setUser(mockUser);
   };
 
   const handleLogout = async () => {
     try {
       await logout();
       setUser(null);
+      setAuthError(null);
     } catch (err) {
       console.error("Logout failed:", err);
     }
@@ -439,16 +490,16 @@ if (Test-Ping $DNS_A) {
   const [showOfflineAlert, setShowOfflineAlert] = useState<boolean>(typeof navigator !== "undefined" ? !navigator.onLine : false);
   const [lastCheckTime, setLastCheckTime] = useState<string>(new Date().toLocaleTimeString());
   
-  // Security PIN Locks (OmniNetwork_Optimizer Brand Control)
+  // Security PIN Locks (OmniEye Brand Control)
   const [pinStored, setPinStored] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("omninetwork_optimizer_app_pin") || null;
+      return localStorage.getItem("omnieye_app_pin") || localStorage.getItem("omninetwork_optimizer_app_pin") || null;
     }
     return null;
   });
   const [isAppLocked, setIsAppLocked] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
-      return !!localStorage.getItem("omninetwork_optimizer_app_pin");
+      return !!(localStorage.getItem("omnieye_app_pin") || localStorage.getItem("omninetwork_optimizer_app_pin"));
     }
     return false;
   });
@@ -459,6 +510,111 @@ if (Test-Ping $DNS_A) {
   const [isSettingNewPin, setIsSettingNewPin] = useState(false);
   const [showPinSettingsModal, setShowPinSettingsModal] = useState(false);
   
+
+  // HUD module states: 'full' | 'medium' | 'low' | 'hidden'
+  const [simulatorState, setSimulatorState] = useState<"full" | "medium" | "low" | "hidden">("full");
+  const [workbenchState, setWorkbenchState] = useState<"full" | "medium" | "low" | "hidden">("full");
+  const [optimizerState, setOptimizerState] = useState<"full" | "medium" | "low" | "hidden">("full");
+  const [terminalState, setTerminalState] = useState<"full" | "medium" | "low" | "hidden">("full");
+  const [wifiState, setWifiState] = useState<"full" | "medium" | "low" | "hidden">("full");
+
+  // Helper to determine CSS classes for module brightness/opacity
+  const getModuleStyle = (state: "full" | "medium" | "low" | "hidden") => {
+    switch (state) {
+      case "medium":
+        return "opacity-60 saturate-75 transition-all duration-300";
+      case "low":
+        return "opacity-25 saturate-50 transition-all duration-300";
+      case "hidden":
+        return "opacity-20 transition-all duration-300";
+      default:
+        return "opacity-100 transition-all duration-300";
+    }
+  };
+
+  // Wi-Fi Credentials Vault with local storage sync
+  const [savedWifiNetworks, setSavedWifiNetworks] = useState<Array<{ssid: string; security: string; key: string}>>(() => {
+    if (typeof window !== "undefined") {
+      const raw = localStorage.getItem("omnieye_saved_wifi") || localStorage.getItem("omninetwork_optimizer_saved_wifi");
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch (e) {
+          return [];
+        }
+      }
+    }
+    return [
+      { ssid: "Secure_Home_Mesh", security: "WPA3-SAE", key: "dragon-breath-9988" },
+      { ssid: "Field_HQ_Redundant", security: "WPA2-PSK", key: "hq-tunnel-pass-alpha" }
+    ];
+  });
+
+  const [wifiSsid, setWifiSsid] = useState("");
+  const [wifiPassword, setWifiPassword] = useState("");
+  const [wifiSecurity, setWifiSecurity] = useState("WPA2-PSK");
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
+  const [wifiStatusMessage, setWifiStatusMessage] = useState<string | null>(null);
+  const [wifiStatusType, setWifiStatusType] = useState<"success" | "error" | "info" | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("omnieye_saved_wifi", JSON.stringify(savedWifiNetworks));
+    }
+  }, [savedWifiNetworks]);
+
+  const handleSaveWifi = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wifiSsid.trim()) {
+      setWifiStatusMessage("SSID (Network Name) is required.");
+      setWifiStatusType("error");
+      return;
+    }
+    if (wifiSecurity !== "Open" && !wifiPassword) {
+      setWifiStatusMessage("Password / Key is required for secured connections.");
+      setWifiStatusType("error");
+      return;
+    }
+
+    const trimmedSsid = wifiSsid.trim();
+    const existsIdx = savedWifiNetworks.findIndex(n => n.ssid.toLowerCase() === trimmedSsid.toLowerCase());
+    if (existsIdx > -1) {
+      const updated = [...savedWifiNetworks];
+      updated[existsIdx] = { ssid: trimmedSsid, security: wifiSecurity, key: wifiSecurity === "Open" ? "" : wifiPassword };
+      setSavedWifiNetworks(updated);
+      setWifiStatusMessage(`[SYS_OK] Updated security keys for SSID '${trimmedSsid}' in secure local vault.`);
+      setWifiStatusType("info");
+    } else {
+      setSavedWifiNetworks([...savedWifiNetworks, { ssid: trimmedSsid, security: wifiSecurity, key: wifiSecurity === "Open" ? "" : wifiPassword }]);
+      setWifiStatusMessage(`[SYS_OK] SSID '${trimmedSsid}' successfully written to credentials database.`);
+      setWifiStatusType("success");
+    }
+
+    // Reset password field, keep SSID for confirmation
+    setWifiPassword("");
+  };
+
+  const handleDeleteWifi = (ssidToDelete: string) => {
+    setSavedWifiNetworks(savedWifiNetworks.filter(n => n.ssid !== ssidToDelete));
+    setWifiStatusMessage(`SSID '${ssidToDelete}' purged from storage vault.`);
+    setWifiStatusType("info");
+  };
+
+  const handleAutofillWifi = (ssidName: string) => {
+    const found = savedWifiNetworks.find(n => n.ssid === ssidName);
+    if (found) {
+      setWifiSsid(found.ssid);
+      setWifiSecurity(found.security);
+      setWifiPassword(found.key);
+      setWifiStatusMessage(`[SYS_OK] Password successfully auto-filled for network '${found.ssid}'.`);
+      setWifiStatusType("success");
+    }
+  };
+
+  const matchedSavedNetwork = savedWifiNetworks.find(
+    (n) => n.ssid.toLowerCase() === wifiSsid.trim().toLowerCase()
+  );
+
   interface DiagnosticCheck {
     id: string;
     title: string;
@@ -919,7 +1075,7 @@ if (Test-Ping $DNS_A) {
   const [chatMessages, setChatMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: "Hello! I am OmniNetwork_Optimizer AI Agent. I specialize in systems engineering, WireGuard tunneling, and persistent SSH socket optimization. Paste a configuration, describe your setup, or ask me for a customized keepalive shell script! How can I help secure your connections against dropouts today?"
+      content: "Hello! I am OmniEye AI Agent, fortified under the sovereign 7DS/OMNI Destiny Seal. I specialize in high-efficiency video pipeline compression, container orchestrations, and secure metric telemetry tunneling. All telemetry stream variables are encrypted via WireGuard and Tailscale to be safely ingested by our Greater Daemon Systemology before arriving as LLM context. Paste a video configuration, describe your stream topology, or ask me for optimization recipes! How can I assist you today?"
     }
   ]);
   const [chatInput, setChatInput] = useState("");
@@ -1253,12 +1409,12 @@ if (Test-Ping $DNS_A) {
 tags: [networking, wireguard, ssh, configuration, backup]
 created: ${dateStr} ${timeStr}
 version: v2.4.1
-app: OmniNetwork_Optimizer
+app: OmniEye
 ---
 
-# 🚀 OmniNetwork_Optimizer Configuration Blueprint (Version: v2.4.1)
+# 🚀 OmniEye Configuration Blueprint (Version: v2.4.1)
 
-This configuration document was generated on **${dateStr}** at **${timeStr}** from your active **OmniNetwork_Optimizer** session. It serves as an uninhibited, version-controlled backup master files template for your **Obsidian Vault**.
+This configuration document was generated on **${dateStr}** at **${timeStr}** from your active **OmniEye** session. It serves as an uninhibited, version-controlled backup master files template for your **Obsidian Vault**.
 
 ---
 
@@ -1350,7 +1506,7 @@ chmod 600 ~/.ssh/config 2>/dev/null
       element.href = URL.createObjectURL(zipBlob);
       
       const dateStr = new Date().toISOString().split("T")[0];
-      element.download = `omninetwork-optimizer-backup-${selectedOS}-${dateStr}.zip`;
+      element.download = `omnieye-backup-${selectedOS}-${dateStr}.zip`;
       
       document.body.appendChild(element);
       element.click();
@@ -1387,16 +1543,18 @@ chmod 600 ~/.ssh/config 2>/dev/null
   };
 
   const handleSetupPin = () => {
-    if (!setupPin1 || setupPin1.length < 4) {
-      setPinErrorMsg("PIN must be at least 4 digits long");
+    if (!setupPin1 || setupPin1.length !== 8) {
+      setPinErrorMsg("Security key must be exactly 8 alphanumeric characters long");
       return;
     }
     if (setupPin1 !== setupPin2) {
-      setPinErrorMsg("Authorization PINs do not match");
+      setPinErrorMsg("Security keys do not match");
       return;
     }
-    localStorage.setItem("omninetwork_optimizer_app_pin", setupPin1);
-    setPinStored(setupPin1);
+    const secureKey = setupPin1.toUpperCase();
+    localStorage.setItem("omnieye_app_pin", secureKey);
+    localStorage.removeItem("omninetwork_optimizer_app_pin");
+    setPinStored(secureKey);
     setIsAppLocked(false);
     setSetupPin1("");
     setSetupPin2("");
@@ -1406,14 +1564,15 @@ chmod 600 ~/.ssh/config 2>/dev/null
   };
 
   const handleRemovePin = (currentPinCheck: string) => {
-    if (currentPinCheck === pinStored) {
+    if (currentPinCheck.toUpperCase() === pinStored?.toUpperCase()) {
+      localStorage.removeItem("omnieye_app_pin");
       localStorage.removeItem("omninetwork_optimizer_app_pin");
       setPinStored(null);
       setIsAppLocked(false);
       setPinErrorMsg(null);
       setShowPinSettingsModal(false);
     } else {
-      setPinErrorMsg("INCORRECT PIN: System modification rejected.");
+      setPinErrorMsg("INCORRECT SECURITY KEY: System modification rejected.");
     }
   };
 
@@ -1740,104 +1899,30 @@ iface usb0 inet dhcp
     }
   };
 
-  if (isAppLocked && pinStored) {
+  if (showCoverScreen || (isAppLocked && pinStored)) {
     return (
-      <div className="min-h-screen bg-[#08080a] text-gray-200 font-sans flex flex-col items-center justify-center p-4 selection:bg-blue-600/30 selection:text-blue-200">
-        <div className="max-w-md w-full bg-[#0c0c0f] border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col p-6 gap-6 relative">
-          
-          {/* Neon Grid Backing */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-blue-500/5 via-transparent to-transparent pointer-events-none" />
-
-          {/* Header branding */}
-          <div className="flex flex-col items-center gap-2 text-center z-10">
-            <div className="w-12 h-12 bg-blue-600/10 border border-blue-500/20 rounded-full flex items-center justify-center text-blue-500 shadow-[0_0_20px_rgba(37,99,235,0.15)] animate-pulse">
-              <Lock className="h-5 w-5" />
-            </div>
-            <h1 className="text-sm font-bold tracking-widest text-white uppercase font-mono mt-1">
-              OMNINETWORK_OPTIMIZER SECURITY GATEWAY
-            </h1>
-            <p className="text-[9px] text-gray-500 uppercase tracking-widest font-mono">
-              Network Optimizer Integrity Lock
-            </p>
-          </div>
-
-          {/* Password Visual Input field */}
-          <div className="flex flex-col gap-2 z-10">
-            <div className="bg-black/60 border border-white/5 p-4 rounded-xl flex items-center justify-center text-xl font-mono tracking-[0.4em] text-white select-none h-14 relative overflow-hidden">
-              {pinInput ? "•".repeat(pinInput.length) : <span className="text-xs tracking-normal text-gray-500 uppercase font-bold animate-pulse">ENTER AUTHORIZATION PIN</span>}
-            </div>
-            
-            {pinErrorMsg && (
-              <span className="text-[9px] font-mono font-bold text-rose-500 text-center uppercase tracking-wider bg-rose-500/5 py-1 px-2 rounded border border-rose-500/10">
-                {pinErrorMsg}
-              </span>
-            )}
-          </div>
-
-          {/* Secure Keypad */}
-          <div className="grid grid-cols-3 gap-2.5 z-10">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-              <button
-                key={num}
-                type="button"
-                onClick={() => {
-                  setPinErrorMsg(null);
-                  if (pinInput.length < 8) setPinInput(prev => prev + num);
-                }}
-                className="py-3 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 border border-white/5 text-sm font-mono font-bold text-white transition duration-150 cursor-pointer text-center"
-              >
-                {num}
-              </button>
-            ))}
-            
-            <button
-              type="button"
-              onClick={() => {
-                setPinInput("");
-                setPinErrorMsg(null);
-              }}
-              className="py-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 text-[10px] font-mono font-bold text-rose-400 uppercase tracking-wider transition duration-150 cursor-pointer text-center animate-fade-in"
-            >
-              Clear
-            </button>
-            
-            <button
-              type="button"
-              onClick={() => {
-                setPinErrorMsg(null);
-                if (pinInput.length < 8) setPinInput(prev => prev + "0");
-              }}
-              className="py-3 rounded-xl bg-white/5 hover:bg-white/10 active:bg-white/15 border border-white/5 text-sm font-mono font-bold text-white transition duration-150 cursor-pointer text-center"
-            >
-              0
-            </button>
-            
-            <button
-              type="button"
-              onClick={handleVerifyPin}
-              className="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-500/20 text-[10px] font-mono font-bold text-white uppercase tracking-wider transition duration-150 cursor-pointer text-center shadow-[0_0_15px_rgba(16,185,129,0.1)]"
-            >
-              Enter
-            </button>
-          </div>
-
-          {/* Diagnostic status readout */}
-          <div className="bg-black/30 border border-white/5 rounded-lg p-3 text-[9px] font-mono text-gray-500 flex flex-col gap-1 z-10">
-            <div className="flex justify-between">
-              <span>SYSTEM ENCRYPTION:</span>
-              <span className="text-gray-400 font-bold uppercase">PBKDF2-SHA256</span>
-            </div>
-            <div className="flex justify-between">
-              <span>SECURITY CORES:</span>
-              <span className="text-emerald-500 font-bold uppercase">ACTIVE (SECURE)</span>
-            </div>
-            <div className="flex justify-between">
-              <span>CLIENT HOST IP:</span>
-              <span className="text-gray-400 font-bold uppercase">AUTHENTICATED</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CoverScreen
+        onEnter={() => {
+          setShowCoverScreen(false);
+          setIsAppLocked(false);
+        }}
+        savedVideoUrl={coverVideoUrl}
+        onSaveVideoUrl={handleSaveVideoUrl}
+        forcePinEntry={isAppLocked}
+        pinStored={pinStored}
+        onUpdatePin={(newPin) => {
+          if (newPin) {
+            localStorage.setItem("omnieye_app_pin", newPin);
+            localStorage.removeItem("omninetwork_optimizer_app_pin");
+            setPinStored(newPin);
+          } else {
+            localStorage.removeItem("omnieye_app_pin");
+            localStorage.removeItem("omninetwork_optimizer_app_pin");
+            setPinStored(null);
+            setIsAppLocked(false);
+          }
+        }}
+      />
     );
   }
 
@@ -1847,16 +1932,35 @@ iface usb0 inet dhcp
       {/* Header Section */}
       <header className="h-16 border-b border-white/10 flex items-center justify-between px-6 bg-[#0f0f0f] shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center text-white">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04m17.236 0a11.92 11.92 0 00-1.236-3.29M4.382 6c.414 1.135.845 2.228 1.286 3.279M12 21.355l7.618-4.016a11.955 11.955 0 00-8.618-3.04 11.955 11.955 0 00-8.618 3.04L12 21.355z"></path>
+          <div className="w-10 h-10 bg-purple-950/20 border border-purple-500/30 rounded-xl flex items-center justify-center text-purple-400 shadow-[0_0_20px_rgba(168,85,247,0.25)] shrink-0 overflow-hidden relative group">
+            {/* Miniature high-contrast Sovereign Destiny Seal */}
+            <svg className="w-8 h-8 text-purple-400" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              {/* Outer starry halo */}
+              <circle cx="50" cy="50" r="44" stroke="#a855f7" strokeWidth="1" strokeDasharray="4 4" className="animate-[spin_45s_linear_infinite]" opacity="0.6" />
+              <circle cx="50" cy="50" r="38" stroke="#f472b6" strokeWidth="0.5" strokeDasharray="2 6" className="animate-[spin_25s_linear_infinite_reverse]" opacity="0.4" />
+              
+              {/* Sacred Golden Triangle */}
+              <polygon points="50,15 88,78 12,78" stroke="#fbbf24" strokeWidth="2.5" strokeLinejoin="round" />
+              <polygon points="50,15 88,78 12,78" stroke="#a855f7" strokeWidth="0.75" strokeLinejoin="round" opacity="0.8" />
+              
+              {/* Central portal concentric ring */}
+              <circle cx="50" cy="54" r="18" fill="#09090b" stroke="#eab308" strokeWidth="1" />
+              
+              {/* All seeing Eye of Destiny core */}
+              <path d="M 38,54 C 42,46 58,46 62,54 C 58,62 42,62 38,54 Z" fill="#03001e" stroke="#fbbf24" strokeWidth="0.75" />
+              <circle cx="50" cy="54" r="5" fill="#ffffff" className="animate-pulse" />
+              <circle cx="48" cy="52" r="1.5" fill="#f472b6" />
+              
+              {/* Apex Runic Beacon */}
+              <line x1="50" y1="15" x2="50" y2="5" stroke="#fbbf24" strokeWidth="1.5" />
+              <circle cx="50" cy="4" r="2" fill="#f472b6" className="animate-ping" />
             </svg>
           </div>
           <div className="hidden sm:block">
-            <h1 className="text-sm font-bold tracking-tight text-white uppercase sm:text-base">
-              OMNINETWORK_OPTIMIZER <span className="text-blue-500 font-mono text-xs ml-2 uppercase">v2.4.1</span>
+            <h1 className="text-sm font-black tracking-tight text-white uppercase sm:text-base flex items-center gap-1.5">
+              OMNIEYE <span className="bg-purple-500/10 text-purple-400 font-mono text-[9px] px-1 py-0.5 rounded border border-purple-500/20 uppercase font-black tracking-wider">v3.0.0</span>
             </h1>
-            <p className="text-[9px] text-gray-500 uppercase tracking-widest font-mono">Always-on Network Orchestration Agent</p>
+            <p className="text-[9px] text-gray-500 uppercase tracking-widest font-mono font-bold">Secure Telemetry & Ingestion Core • 7DS/OMNI Brand</p>
           </div>
         </div>
 
@@ -1944,6 +2048,17 @@ iface usb0 inet dhcp
             <span className="text-[10px] text-gray-500 uppercase tracking-wider font-mono">GLOBAL UPTIME</span>
             <span className="text-xs font-mono text-emerald-400">342d 14h 22m 05s</span>
           </div>
+
+          {/* Cover Screen Preview Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowCoverScreen(true)}
+            className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white text-[10px] font-mono font-bold uppercase transition cursor-pointer flex items-center gap-1.5"
+            title="Preview Cover / Intro Screen"
+          >
+            <Tv className="h-3.5 w-3.5 text-pink-500 animate-pulse" />
+            <span className="hidden lg:inline">Intro Cover</span>
+          </button>
 
           <div className="hidden sm:block w-px h-8 bg-white/10"></div>
           
@@ -2240,16 +2355,32 @@ iface usb0 inet dhcp
             <div className="xl:col-span-7 flex flex-col gap-5">
               
               {/* Dynamic Connection Route Visualizer */}
-              <div className="bg-[#0c0c0c] border border-white/5 rounded-xl p-5 relative overflow-hidden">
-                <div className="flex items-center justify-between mb-4">
+              <div className={`bg-[#0c0c0c] border border-white/5 rounded-xl p-5 relative overflow-hidden ${getModuleStyle(simulatorState)}`}>
+                <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-2">
                   <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
                     <Sliders className="h-4 w-4 text-blue-500" /> Connection Route Simulator
                   </h3>
-                  <span className="text-[10px] text-gray-500 font-mono">Active Diagnostics</span>
+                  
+                  {/* Dropdown for Brightness & Visibility */}
+                  <div className="flex items-center gap-1.5 bg-black/40 border border-white/5 rounded px-2 py-0.5 text-[10px] font-mono text-gray-400">
+                    <span className="text-[9px] text-gray-500 uppercase tracking-wider">HUD:</span>
+                    <select
+                      value={simulatorState}
+                      onChange={(e) => setSimulatorState(e.target.value as any)}
+                      className="bg-transparent border-none text-gray-300 focus:outline-none cursor-pointer pr-1 font-bold"
+                    >
+                      <option value="full" className="bg-[#0f0f0f] text-white">Full (100%)</option>
+                      <option value="medium" className="bg-[#0f0f0f] text-white">Dim (60%)</option>
+                      <option value="low" className="bg-[#0f0f0f] text-white">Low (25%)</option>
+                      <option value="hidden" className="bg-[#0f0f0f] text-rose-400">Hidden</option>
+                    </select>
+                  </div>
                 </div>
 
-                {/* Interactive Visual Network Map Topology */}
-                <div className="bg-[#050505] border border-white/5 rounded-lg p-4 relative flex flex-col gap-4">
+                {simulatorState !== "hidden" ? (
+                  <div className="space-y-4">
+                    {/* Interactive Visual Network Map Topology */}
+                    <div className="bg-[#050505] border border-white/5 rounded-lg p-4 relative flex flex-col gap-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></div>
@@ -2941,17 +3072,40 @@ iface usb0 inet dhcp
                     ))}
                   </div>
                 )}
-
               </div>
+            ) : (
+              <div className="py-8 text-center text-xs font-mono text-gray-500 uppercase tracking-widest border border-dashed border-white/5 rounded-lg bg-[#050505] flex flex-col items-center justify-center gap-1.5">
+                <span>[HUD MODULE DEACTIVATED]</span>
+                <span className="text-[10px] text-gray-600">Select Full or Dim in dropdown to restore visibility.</span>
+              </div>
+            )}
+
+          </div>
 
               {/* Blueprint & Preset Configuration Builder */}
-              <div className="bg-[#0c0c0c] border border-white/5 rounded-xl p-5">
+              <div className={`bg-[#0c0c0c] border border-white/5 rounded-xl p-5 ${getModuleStyle(workbenchState)}`}>
                 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-4 mb-4">
-                  <div>
-                    <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
-                      <Code className="h-4.5 w-4.5 text-blue-500" /> Tunnel Blueprint Workbench
-                    </h3>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                      <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
+                        <Code className="h-4.5 w-4.5 text-blue-500" /> Tunnel Blueprint Workbench
+                      </h3>
+                      {/* Dropdown for Brightness & Visibility */}
+                      <div className="flex items-center gap-1.5 bg-black/40 border border-white/5 rounded px-2 py-0.5 text-[10px] font-mono text-gray-400">
+                        <span className="text-[9px] text-gray-500 uppercase tracking-wider">HUD:</span>
+                        <select
+                          value={workbenchState}
+                          onChange={(e) => setWorkbenchState(e.target.value as any)}
+                          className="bg-transparent border-none text-gray-300 focus:outline-none cursor-pointer pr-1 font-bold"
+                        >
+                          <option value="full" className="bg-[#0f0f0f] text-white">Full (100%)</option>
+                          <option value="medium" className="bg-[#0f0f0f] text-white">Dim (60%)</option>
+                          <option value="low" className="bg-[#0f0f0f] text-white">Low (25%)</option>
+                          <option value="hidden" className="bg-[#0f0f0f] text-rose-400">Hidden</option>
+                        </select>
+                      </div>
+                    </div>
                     <p className="text-[11px] text-gray-500 font-mono mt-0.5">Select a blueprint, adjust placeholders, and fetch clean configurations.</p>
                   </div>
                   <button
@@ -2966,6 +3120,9 @@ iface usb0 inet dhcp
                     Startup Wizard
                   </button>
                 </div>
+
+                {workbenchState !== "hidden" ? (
+                  <div className="space-y-4">
 
                  {/* Preset Categories */}
                 <div className="flex flex-wrap gap-2 mb-4">
@@ -3985,26 +4142,51 @@ iface usb0 inet dhcp
                     })()}
                   </div>
                 )}
-
               </div>
+            ) : (
+              <div className="py-8 text-center text-xs font-mono text-gray-500 uppercase tracking-widest border border-dashed border-white/5 rounded-lg bg-[#050505] flex flex-col items-center justify-center gap-1.5">
+                <span>[HUD MODULE DEACTIVATED]</span>
+                <span className="text-[10px] text-gray-600">Select Full or Dim in dropdown to restore visibility.</span>
+              </div>
+            )}
 
-            </div>
+          </div>
+
+        </div>
 
             {/* Right Area: Config Optimizer and Chat Terminal (xl:col-span-5) */}
             <div className="xl:col-span-5 flex flex-col gap-5">
               
               {/* Configuration File AI Optimizer */}
-              <div className="bg-[#0c0c0c] border border-white/5 rounded-xl p-5 flex flex-col gap-4">
+              <div className={`bg-[#0c0c0c] border border-white/5 rounded-xl p-5 flex flex-col gap-4 ${getModuleStyle(optimizerState)}`}>
                 <div>
-                  <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
-                    <Sparkles className="h-4.5 w-4.5 text-blue-500" /> Config Optimizer Engine
-                  </h3>
+                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                    <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
+                      <Sparkles className="h-4.5 w-4.5 text-blue-500" /> Config Optimizer Engine
+                    </h3>
+                    {/* Dropdown for Brightness & Visibility */}
+                    <div className="flex items-center gap-1.5 bg-black/40 border border-white/5 rounded px-2 py-0.5 text-[10px] font-mono text-gray-400">
+                      <span className="text-[9px] text-gray-500 uppercase tracking-wider">HUD:</span>
+                      <select
+                        value={optimizerState}
+                        onChange={(e) => setOptimizerState(e.target.value as any)}
+                        className="bg-transparent border-none text-gray-300 focus:outline-none cursor-pointer pr-1 font-bold"
+                      >
+                        <option value="full" className="bg-[#0f0f0f] text-white">Full (100%)</option>
+                        <option value="medium" className="bg-[#0f0f0f] text-white">Dim (60%)</option>
+                        <option value="low" className="bg-[#0f0f0f] text-white">Low (25%)</option>
+                        <option value="hidden" className="bg-[#0f0f0f] text-rose-400">Hidden</option>
+                      </select>
+                    </div>
+                  </div>
                   <p className="text-[11px] text-gray-500 font-mono mt-1 leading-relaxed">
                     Paste raw config files below. The agent will parse metrics, inject Keepalive policies, and secure MTUs dynamically.
                   </p>
                 </div>
 
-                <form onSubmit={handleOptimizeConfig} className="flex flex-col gap-3">
+                {optimizerState !== "hidden" ? (
+                  <div className="flex flex-col gap-4">
+                    <form onSubmit={handleOptimizeConfig} className="flex flex-col gap-3">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -4250,22 +4432,226 @@ iface usb0 inet dhcp
                     </div>
                   </div>
                 )}
+              </div>
+            ) : (
+              <div className="py-6 text-center text-xs font-mono text-gray-500 uppercase tracking-widest border border-dashed border-white/5 rounded-lg bg-[#050505] flex flex-col items-center justify-center gap-1.5">
+                <span>[HUD MODULE DEACTIVATED]</span>
+                <span className="text-[10px] text-gray-600">Select Full or Dim in dropdown to restore visibility.</span>
+              </div>
+            )}
 
+          </div>
+
+              {/* Wi-Fi Tunnel Gateway Manager */}
+              <div className={`bg-[#0c0c0c] border border-white/5 rounded-xl p-5 flex flex-col gap-4 ${getModuleStyle(wifiState)}`}>
+                <div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                    <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono flex items-center gap-2">
+                      <Wifi className="h-4.5 w-4.5 text-blue-500" /> Wi-Fi Gateway & Credentials Vault
+                    </h3>
+                    
+                    {/* Dropdown for Brightness & Visibility */}
+                    <div className="flex items-center gap-1.5 bg-black/40 border border-white/5 rounded px-2 py-0.5 text-[10px] font-mono text-gray-400">
+                      <span className="text-[9px] text-gray-500 uppercase tracking-wider">HUD:</span>
+                      <select
+                        value={wifiState}
+                        onChange={(e) => setWifiState(e.target.value as any)}
+                        className="bg-transparent border-none text-gray-300 focus:outline-none cursor-pointer pr-1 font-bold"
+                      >
+                        <option value="full" className="bg-[#0f0f0f] text-white">Full (100%)</option>
+                        <option value="medium" className="bg-[#0f0f0f] text-white">Dim (60%)</option>
+                        <option value="low" className="bg-[#0f0f0f] text-white">Low (25%)</option>
+                        <option value="hidden" className="bg-[#0f0f0f] text-rose-400">Hidden</option>
+                      </select>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-gray-500 font-mono mt-1 leading-relaxed">
+                    Register and manage credentials for manual or physical Wi-Fi interfaces to support automated standby link failover.
+                  </p>
+                </div>
+
+                {wifiState !== "hidden" ? (
+                  <div className="flex flex-col gap-4">
+                    
+                    {/* Manual Credentials Entry Form */}
+                    <form onSubmit={handleSaveWifi} className="flex flex-col gap-3.5 bg-black/30 border border-white/5 p-4 rounded-lg">
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5 border-b border-white/5 pb-1.5">
+                        <Plus className="h-3.5 w-3.5 text-blue-500" /> Manual Interface Credentials
+                      </span>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {/* SSID */}
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Network SSID:</label>
+                          <input
+                            type="text"
+                            value={wifiSsid}
+                            onChange={(e) => {
+                              setWifiSsid(e.target.value);
+                              if (wifiStatusMessage) setWifiStatusMessage(null);
+                            }}
+                            placeholder="e.g. Field_HQ_Wifi"
+                            className="bg-[#050505] border border-white/10 rounded px-3 py-1.5 font-mono text-xs text-white placeholder-gray-600 focus:border-blue-500 focus:outline-none transition"
+                          />
+                        </div>
+
+                        {/* Security Type */}
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">Security Protocol:</label>
+                          <select
+                            value={wifiSecurity}
+                            onChange={(e) => setWifiSecurity(e.target.value)}
+                            className="bg-[#050505] border border-white/10 rounded px-2.5 py-1.5 font-mono text-xs text-white focus:border-blue-500 focus:outline-none transition"
+                          >
+                            <option value="WPA2-PSK" className="bg-[#0a0a0a]">WPA2 Personal (PSK)</option>
+                            <option value="WPA3-SAE" className="bg-[#0a0a0a]">WPA3 Personal (SAE)</option>
+                            <option value="Open" className="bg-[#0a0a0a]">None (Open Network)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Password Field (only if security is not Open) */}
+                      {wifiSecurity !== "Open" && (
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-mono text-gray-400 uppercase">WPA2/WPA3 Password:</label>
+                          <div className="relative">
+                            <input
+                              type={showWifiPassword ? "text" : "password"}
+                              value={wifiPassword}
+                              onChange={(e) => {
+                                setWifiPassword(e.target.value);
+                                if (wifiStatusMessage) setWifiStatusMessage(null);
+                              }}
+                              placeholder="••••••••"
+                              className="w-full bg-[#050505] border border-white/10 rounded pl-3 pr-10 py-1.5 font-mono text-xs text-white placeholder-gray-600 focus:border-blue-500 focus:outline-none transition"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowWifiPassword(!showWifiPassword)}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition cursor-pointer"
+                            >
+                              {showWifiPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Smart Autofill Suggestion Banner */}
+                      {matchedSavedNetwork && (
+                        <div className="bg-blue-500/10 border border-blue-500/20 rounded p-2 text-xs font-mono text-blue-400 flex items-center justify-between gap-2">
+                          <span>💡 Saved credentials found for &quot;{matchedSavedNetwork.ssid}&quot;.</span>
+                          <button
+                            type="button"
+                            onClick={() => handleAutofillWifi(matchedSavedNetwork.ssid)}
+                            className="px-2 py-0.5 rounded bg-blue-500 text-black text-[9px] font-bold uppercase transition hover:bg-blue-400 cursor-pointer"
+                          >
+                            Autofill
+                          </button>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        className="w-full py-2 bg-blue-500 hover:bg-blue-400 text-black font-bold uppercase rounded font-mono text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <Key className="h-3.5 w-3.5" /> Register Connection Key
+                      </button>
+                    </form>
+
+                    {/* Status Feedback Messages */}
+                    {wifiStatusMessage && (
+                      <div className={`p-3 rounded border text-xs font-mono ${
+                        wifiStatusType === "success"
+                          ? "bg-emerald-500/5 border-emerald-500/20 text-emerald-400"
+                          : wifiStatusType === "error"
+                          ? "bg-red-500/5 border-red-500/20 text-red-400"
+                          : "bg-blue-500/5 border-blue-500/20 text-blue-400"
+                      }`}>
+                        {wifiStatusMessage}
+                      </div>
+                    )}
+
+                    {/* Stored Credentials List */}
+                    <div className="space-y-2 bg-[#050505] p-3 rounded-lg border border-white/5">
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-gray-500 block border-b border-white/5 pb-1">
+                        Secure Vault Database ({savedWifiNetworks.length})
+                      </span>
+                      {savedWifiNetworks.length === 0 ? (
+                        <div className="py-2 text-center text-xs font-mono text-gray-600">
+                          Vault is empty. Register a network SSID above.
+                        </div>
+                      ) : (
+                        <div className="max-h-[160px] overflow-y-auto space-y-1.5 pr-1">
+                          {savedWifiNetworks.map((net, idx) => (
+                            <div key={idx} className="flex items-center justify-between gap-2 p-2 bg-black/40 border border-white/5 rounded">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-[11px] font-mono text-white font-bold flex items-center gap-1.5">
+                                  <Wifi className="h-3 w-3 text-emerald-500" /> {net.ssid}
+                                </span>
+                                <span className="text-[8.5px] font-mono text-gray-500 uppercase">
+                                  Protocol: {net.security} &middot; {net.key ? "Password Stored" : "Open Interface"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleAutofillWifi(net.ssid)}
+                                  className="px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white text-[9px] font-mono font-bold uppercase transition cursor-pointer"
+                                >
+                                  Load
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteWifi(net.ssid)}
+                                  className="p-1 rounded bg-red-500/10 hover:bg-red-500 border border-red-500/20 hover:border-red-500 text-red-400 hover:text-black transition cursor-pointer"
+                                  title="Purge Credential"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                  </div>
+                ) : (
+                  <div className="py-6 text-center text-xs font-mono text-gray-500 uppercase tracking-widest border border-dashed border-white/5 rounded-lg bg-[#050505] flex flex-col items-center justify-center gap-1.5">
+                    <span>[HUD MODULE DEACTIVATED]</span>
+                    <span className="text-[10px] text-gray-600">Select Full or Dim in dropdown to restore visibility.</span>
+                  </div>
+                )}
               </div>
 
               {/* AI Terminal Conversation Agent */}
-              <div className="bg-[#0c0c0c] border border-white/5 rounded-xl p-5 flex flex-col gap-4 h-[380px]">
+              <div className={`bg-[#0c0c0c] border border-white/5 rounded-xl p-5 flex flex-col gap-4 ${terminalState === "hidden" ? "h-auto" : "h-[380px]"} ${getModuleStyle(terminalState)}`}>
                 <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Terminal className="h-4 w-4 text-blue-500" />
                     <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase font-mono">
-                      OmniNetwork_Optimizer Terminal
+                      OmniEye Terminal
                     </h3>
                   </div>
-                  <span className="text-[9px] font-mono text-emerald-400 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-wider font-bold">
-                    ONLINE
-                  </span>
+                  
+                  {/* Dropdown for Brightness & Visibility */}
+                  <div className="flex items-center gap-1.5 bg-black/40 border border-white/5 rounded px-2 py-0.5 text-[10px] font-mono text-gray-400">
+                    <span className="text-[9px] text-gray-500 uppercase tracking-wider">HUD:</span>
+                    <select
+                      value={terminalState}
+                      onChange={(e) => setTerminalState(e.target.value as any)}
+                      className="bg-transparent border-none text-gray-300 focus:outline-none cursor-pointer pr-1 font-bold"
+                    >
+                      <option value="full" className="bg-[#0f0f0f] text-white">Full (100%)</option>
+                      <option value="medium" className="bg-[#0f0f0f] text-white">Dim (60%)</option>
+                      <option value="low" className="bg-[#0f0f0f] text-white">Low (25%)</option>
+                      <option value="hidden" className="bg-[#0f0f0f] text-rose-400">Hidden</option>
+                    </select>
+                  </div>
                 </div>
+
+                {terminalState !== "hidden" ? (
+                  <>
 
                 {/* Messages stream */}
                 <div
@@ -4333,7 +4719,15 @@ iface usb0 inet dhcp
                     <Send className="h-3 w-3 fill-current" />
                   </button>
                 </form>
+              </>
+            ) : (
+              <div className="py-6 text-center text-xs font-mono text-gray-500 uppercase tracking-widest border border-dashed border-white/5 rounded-lg bg-[#050505] flex flex-col items-center justify-center gap-1.5">
+                <span>[HUD MODULE DEACTIVATED]</span>
+                <span className="text-[10px] text-gray-600">Select Full or Dim in dropdown to restore visibility.</span>
               </div>
+            )}
+
+          </div>
 
             </div>
 
@@ -4343,13 +4737,22 @@ iface usb0 inet dhcp
 
       </main>
       ) : currentTab === "keep" ? (
-        <KeepNotesWorkspace user={user} authLoading={authLoading} onLogin={handleLogin} getAccessToken={getAccessToken} />
+        <KeepNotesWorkspace
+          user={user}
+          authLoading={authLoading}
+          onLogin={handleLogin}
+          getAccessToken={getAccessToken}
+          onDemoLogin={handleDemoLogin}
+          authError={authError}
+        />
       ) : currentTab === "contacts" ? (
         <ContactsAlertsWorkspace
           user={user}
           authLoading={authLoading}
           onLogin={handleLogin}
           getAccessToken={getAccessToken}
+          onDemoLogin={handleDemoLogin}
+          authError={authError}
         />
       ) : (
         <div className="flex-1 overflow-y-auto bg-[#0a0a0a] p-6 space-y-6">
@@ -4363,6 +4766,23 @@ iface usb0 inet dhcp
               user={user}
               variableValues={variableValues}
             />
+          </div>
+          <div className="max-w-6xl mx-auto">
+            <NetworkSecuritySentinel
+              simulationActive={simulationActive}
+              natTimeoutOccurred={natTimeoutOccurred}
+              variableValues={variableValues}
+            />
+          </div>
+          <div className="max-w-6xl mx-auto">
+            <SovereignTelemetrySystemology
+              simulationActive={simulationActive}
+              natTimeoutOccurred={natTimeoutOccurred}
+              variableValues={variableValues}
+            />
+          </div>
+          <div className="max-w-6xl mx-auto">
+            <OmniBrandLogoLaboratory />
           </div>
         </div>
       )}
@@ -4607,7 +5027,7 @@ iface usb0 inet dhcp
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-400 animate-pulse" />
                 <span className="text-xs font-mono font-bold tracking-wider text-white uppercase">
-                  OmniNetwork Backup & Cloud Sync Hub
+                  OmniEye Backup & Cloud Sync Hub
                 </span>
               </div>
               <button 
@@ -4790,10 +5210,10 @@ iface usb0 inet dhcp
                     <div className="relative">
                       <pre className="bg-black/90 text-gray-300 border border-white/5 p-3 rounded-lg text-[9px] font-mono max-h-48 overflow-y-auto leading-tight whitespace-pre">
 {`#!/bin/bash
-# OmniNetwork_Optimizer - GDrive Version Sync
+# OmniEye - GDrive Version Sync
 VERSION="v2.4.1"
 DATE=$(date +%Y-%m-%d_%H-%M-%S)
-TARGET_DIR="$HOME/Google Drive/My Drive/OmniNetwork_Backups/\${VERSION}_\${DATE}"
+TARGET_DIR="$HOME/Google Drive/My Drive/OmniEye_Backups/\${VERSION}_\${DATE}"
 
 echo "📦 Generating uninhibited local backup staging directory..."
 mkdir -p "$TARGET_DIR"
@@ -4807,10 +5227,10 @@ echo "✅ Backup successfully created in Google Drive: \${VERSION}_\${DATE}"`}
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(`#!/bin/bash
-# OmniNetwork_Optimizer - GDrive Version Sync
+# OmniEye - GDrive Version Sync
 VERSION="v2.4.1"
 DATE=$(date +%Y-%m-%d_%H-%M-%S)
-TARGET_DIR="$HOME/Google Drive/My Drive/OmniNetwork_Backups/\${VERSION}_\${DATE}"
+TARGET_DIR="$HOME/Google Drive/My Drive/OmniEye_Backups/\${VERSION}_\${DATE}"
 
 echo "📦 Generating uninhibited local backup staging directory..."
 mkdir -p "$TARGET_DIR"
@@ -4893,7 +5313,7 @@ team_drive = `);
 DATE_VERSION="v2.4.1_$(date +%F)"
 echo "🚀 Running uninhibited rclone push to gdrive_remote:\${DATE_VERSION}..."
 
-rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwork_Optimizer/Backups/\${DATE_VERSION} -P`}
+rclone sync ./omnieye-backup-linux-*.zip gdrive_remote:/OmniEye/Backups/\${DATE_VERSION} -P`}
                       </pre>
                       <button
                         onClick={() => {
@@ -4902,7 +5322,7 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
 DATE_VERSION="v2.4.1_$(date +%F)"
 echo "🚀 Running uninhibited rclone push to gdrive_remote:\${DATE_VERSION}..."
 
-rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwork_Optimizer/Backups/\${DATE_VERSION} -P`);
+rclone sync ./omnieye-backup-linux-*.zip gdrive_remote:/OmniEye/Backups/\${DATE_VERSION} -P`);
                           setBackupCopied(true);
                           setTimeout(() => setBackupCopied(false), 2000);
                         }}
@@ -4920,7 +5340,7 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
                 <div className="flex flex-col gap-4">
                   <div className="text-[10px] font-mono text-gray-400 leading-relaxed bg-purple-950/20 border border-purple-500/10 rounded-lg p-3">
                     <span className="font-bold text-purple-400 block mb-1">📓 OBSIDIAN LOCAL-FIRST DOCUMENT VAULT</span>
-                    Obsidian is a stellar local-first personal knowledge management base. Keep your active configuration states, variables, and blueprints organized by copying this complete Markdown note template into your vault under a new version note: <code className="text-white font-bold bg-white/5 px-1 rounded">OmniNetwork_v2.4.1.md</code>.
+                    Obsidian is a stellar local-first personal knowledge management base. Keep your active configuration states, variables, and blueprints organized by copying this complete Markdown note template into your vault under a new version note: <code className="text-white font-bold bg-white/5 px-1 rounded">OmniEye_v2.4.1.md</code>.
                   </div>
 
                   {/* Note preview / box */}
@@ -5265,7 +5685,7 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
                     </div>
                     <span className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-widest">CONSOLE SECURED</span>
                     <p className="text-[10px] text-gray-400 max-w-[260px] mx-auto leading-relaxed">
-                      This browser session is securely locked behind OmniNetwork_Optimizer's cryptographic PIN authorization layer.
+                      This browser session is securely locked behind OmniEye's cryptographic PIN authorization layer.
                     </p>
                   </div>
 
@@ -5287,12 +5707,12 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
                       <div className="flex flex-col gap-2">
                         <input
                           type="password"
-                          placeholder="ENTER CURRENT PIN TO DISABLE"
+                          placeholder="ENTER CURRENT KEY TO DISABLE"
                           maxLength={8}
                           value={setupPin1}
                           onChange={(e) => {
                             setPinErrorMsg(null);
-                            setSetupPin1(e.target.value.replace(/\D/g, ""));
+                            setSetupPin1(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase());
                           }}
                           className="w-full bg-black/40 border border-white/10 rounded px-3 py-2 text-center text-sm font-mono tracking-widest text-white placeholder:tracking-normal placeholder:text-gray-600"
                         />
@@ -5301,7 +5721,7 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
                           onClick={() => handleRemovePin(setupPin1)}
                           className="w-full py-2 rounded bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 text-rose-400 text-[10px] font-mono font-bold uppercase tracking-wider transition cursor-pointer text-center"
                         >
-                          Clear Authorization PIN
+                          Clear Authorization Security Key
                         </button>
                       </div>
                     </div>
@@ -5313,36 +5733,36 @@ rclone sync ./omninetwork-optimizer-backup-linux-*.zip gdrive_remote:/OmniNetwor
                   <div className="bg-blue-500/5 border border-blue-500/20 rounded-lg p-3 text-center">
                     <span className="text-xs font-mono font-bold text-blue-400 uppercase tracking-wider block mb-1">CONFIGURE WORKSPACE PROTECTION</span>
                     <p className="text-[10px] text-gray-400 leading-relaxed font-mono">
-                      Define a secret 4-to-8 digit PIN to prevent any modification of settings or unauthorized network tunnel access.
+                      Define a secret 8-character/digit alphanumeric security key to prevent any modification of settings or unauthorized network tunnel access.
                     </p>
                   </div>
 
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1">
-                      <label className="text-[9px] font-mono text-gray-500 uppercase tracking-wider">Define Secure PIN (Numeric only):</label>
+                      <label className="text-[9px] font-mono text-gray-500 uppercase tracking-wider">Define Secure Key (Alphanumeric):</label>
                       <input
                         type="password"
-                        placeholder="••••"
+                        placeholder="8-CHARACTERS"
                         maxLength={8}
                         value={setupPin1}
                         onChange={(e) => {
                           setPinErrorMsg(null);
-                          setSetupPin1(e.target.value.replace(/\D/g, ""));
+                          setSetupPin1(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase());
                         }}
                         className="w-full bg-black/40 border border-white/10 rounded px-3 py-2 text-center text-sm font-mono tracking-widest text-white focus:border-blue-500/50"
                       />
                     </div>
 
                     <div className="flex flex-col gap-1">
-                      <label className="text-[9px] font-mono text-gray-500 uppercase tracking-wider">Confirm Secure PIN:</label>
+                      <label className="text-[9px] font-mono text-gray-500 uppercase tracking-wider">Confirm Secure Key:</label>
                       <input
                         type="password"
-                        placeholder="••••"
+                        placeholder="8-CHARACTERS"
                         maxLength={8}
                         value={setupPin2}
                         onChange={(e) => {
                           setPinErrorMsg(null);
-                          setSetupPin2(e.target.value.replace(/\D/g, ""));
+                          setSetupPin2(e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase());
                         }}
                         className="w-full bg-black/40 border border-white/10 rounded px-3 py-2 text-center text-sm font-mono tracking-widest text-white focus:border-blue-500/50"
                       />

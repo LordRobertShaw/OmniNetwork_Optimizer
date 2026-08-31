@@ -1,4 +1,4 @@
-# OmniNetwork_Optimizer - Migration & Isolation Blueprint
+# OmniEye - Migration & Isolation Blueprint
 
 This document specifies the precise isolation architecture implemented to keep the foundational **Mother App Core** pure, while preparing all assets, structures, and schemas for seamless migration and integration with your next expanded app.
 

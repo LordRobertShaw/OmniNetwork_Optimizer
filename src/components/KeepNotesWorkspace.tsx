@@ -44,6 +44,8 @@ interface KeepNotesWorkspaceProps {
   authLoading: boolean;
   onLogin: () => void;
   getAccessToken: () => string | null;
+  onDemoLogin?: () => void;
+  authError?: string | null;
 }
 
 interface ListItem {
@@ -83,7 +85,9 @@ export default function KeepNotesWorkspace({
   user,
   authLoading,
   onLogin,
-  getAccessToken
+  getAccessToken,
+  onDemoLogin,
+  authError
 }: KeepNotesWorkspaceProps) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -102,7 +106,9 @@ export default function KeepNotesWorkspace({
   const [isRestoringFromDrive, setIsRestoringFromDrive] = useState(false);
   const [driveSyncStatus, setDriveSyncStatus] = useState<string | null>(null);
   const [lastDriveBackupTime, setLastDriveBackupTime] = useState<string | null>(
-    typeof window !== "undefined" ? localStorage.getItem("omninetwork_optimizer_drive_backup_time") : null
+    typeof window !== "undefined"
+      ? localStorage.getItem("omnieye_drive_backup_time") || localStorage.getItem("omninetwork_optimizer_drive_backup_time")
+      : null
   );
 
   const backupToGoogleDrive = async () => {
@@ -116,13 +122,33 @@ export default function KeepNotesWorkspace({
       return;
     }
 
+    if (token === "mock-demo-access-token-xyz123") {
+      setIsSyncingToDrive(true);
+      setDriveSyncStatus("Simulating Secure Drive Backup Upload...");
+      setTimeout(() => {
+        try {
+          localStorage.setItem("mock_drive_backup_notes", JSON.stringify(notes));
+          const nowStr = new Date().toISOString();
+          setLastDriveBackupTime(nowStr);
+          localStorage.setItem("omnieye_drive_backup_time", nowStr);
+          setDriveSyncStatus("Simulated Drive Backup Saved Successfully (Offline)!");
+        } catch (e: any) {
+          setDriveSyncStatus(`Simulated Backup Failed: ${e.message}`);
+        } finally {
+          setIsSyncingToDrive(false);
+          setTimeout(() => setDriveSyncStatus(null), 5000);
+        }
+      }, 1200);
+      return;
+    }
+
     setIsSyncingToDrive(true);
     setDriveSyncStatus("Searching backup file on Google Drive...");
 
     try {
       // 1. Search for existing file
       const searchRes = await fetch(
-        "https://www.googleapis.com/drive/v3/files?q=name='omninetwork_optimizer_notes_backup.json' and trashed=false",
+        "https://www.googleapis.com/drive/v3/files?q=(name='omnieye_notes_backup.json' or name='omninetwork_optimizer_notes_backup.json') and trashed=false",
         {
           headers: { Authorization: `Bearer ${token}` }
         }
@@ -158,7 +184,7 @@ export default function KeepNotesWorkspace({
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            name: "omninetwork_optimizer_notes_backup.json",
+            name: "omnieye_notes_backup.json",
             mimeType: "application/json"
           })
         });
@@ -184,7 +210,7 @@ export default function KeepNotesWorkspace({
       const timestamp = new Date().toLocaleString();
       setLastDriveBackupTime(timestamp);
       if (typeof window !== "undefined") {
-        localStorage.setItem("omninetwork_optimizer_drive_backup_time", timestamp);
+        localStorage.setItem("omnieye_drive_backup_time", timestamp);
       }
       setDriveSyncStatus("✓ Notes backup to Google Drive completed!");
     } catch (err: any) {
@@ -203,6 +229,35 @@ export default function KeepNotesWorkspace({
       return;
     }
 
+    if (token === "mock-demo-access-token-xyz123") {
+      const confirmed = window.confirm(
+        "Are you sure you want to restore notes from Google Drive? This will merge and sync them into your current Workspace."
+      );
+      if (!confirmed) return;
+      setIsRestoringFromDrive(true);
+      setDriveSyncStatus("Simulating Secure Drive Backup Download...");
+      setTimeout(() => {
+        try {
+          const stored = localStorage.getItem("mock_drive_backup_notes");
+          if (!stored) {
+            throw new Error("No simulated backup found in Google Drive (try backing up first!).");
+          }
+          const restoredNotes = JSON.parse(stored);
+          if (!Array.isArray(restoredNotes)) {
+            throw new Error("Invalid backup format in simulated Google Drive.");
+          }
+          setNotes(restoredNotes);
+          setDriveSyncStatus("Simulated Drive Notes Restored Successfully!");
+        } catch (e: any) {
+          setDriveSyncStatus(`Simulated Restore Failed: ${e.message}`);
+        } finally {
+          setIsRestoringFromDrive(false);
+          setTimeout(() => setDriveSyncStatus(null), 5000);
+        }
+      }, 1200);
+      return;
+    }
+
     const confirmed = window.confirm(
       "Are you sure you want to restore notes from Google Drive? This will merge and sync them into your current Workspace."
     );
@@ -213,7 +268,7 @@ export default function KeepNotesWorkspace({
 
     try {
       const searchRes = await fetch(
-        "https://www.googleapis.com/drive/v3/files?q=name='omninetwork_optimizer_notes_backup.json' and trashed=false",
+        "https://www.googleapis.com/drive/v3/files?q=(name='omnieye_notes_backup.json' or name='omninetwork_optimizer_notes_backup.json') and trashed=false",
         {
           headers: { Authorization: `Bearer ${token}` }
         }
@@ -223,7 +278,7 @@ export default function KeepNotesWorkspace({
       const backupFile = searchData.files?.[0];
 
       if (!backupFile) {
-        throw new Error("No backup file 'omninetwork_optimizer_notes_backup.json' found in Google Drive.");
+        throw new Error("No backup file 'omnieye_notes_backup.json' found in Google Drive.");
       }
 
       setDriveSyncStatus("Downloading backup file data...");
@@ -454,6 +509,27 @@ export default function KeepNotesWorkspace({
                 <span className="gsi-material-button-contents">Sign in with Google</span>
               </div>
             </button>
+
+            {authError && (
+              <div className="bg-red-500/10 border border-red-500/20 rounded p-2.5 text-left text-[11px] font-mono text-red-300 w-full animate-fade-in">
+                <p className="font-bold uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3 shrink-0" /> AUTHENTICATION ALERT
+                </p>
+                <p className="leading-relaxed text-[10px]">{authError}</p>
+              </div>
+            )}
+
+            {onDemoLogin && (
+              <div className="w-full border-t border-white/5 pt-3 mt-1">
+                <p className="text-[9px] font-mono text-gray-500 uppercase mb-2">Sandbox Environment Bypass</p>
+                <button
+                  onClick={onDemoLogin}
+                  className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-mono font-bold uppercase tracking-wider transition cursor-pointer border border-emerald-500/20 shadow-md shadow-emerald-500/5"
+                >
+                  Skip & Use Simulated Demo Mode
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-5">

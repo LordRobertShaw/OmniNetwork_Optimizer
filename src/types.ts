@@ -484,7 +484,7 @@ AllowedIPs = {{ALLOWED_IPS}}`,
     codeTemplate: `tunnel: {{TUNNEL_ID}}
 credentials-file: {{CREDENTIALS_FILE}}
 
-# Egress routing mapping for OmniNetwork_Optimizer system nodes
+# Egress routing mapping for OmniEye system nodes
 ingress:
   - hostname: {{HOSTNAME}}
     service: http://localhost:{{LOCAL_PORT}}

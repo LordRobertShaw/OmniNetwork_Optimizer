@@ -41,6 +41,8 @@ interface ContactsAlertsWorkspaceProps {
   authLoading: boolean;
   onLogin: () => void;
   getAccessToken: () => string | null;
+  onDemoLogin?: () => void;
+  authError?: string | null;
 }
 
 interface GoogleContact {
@@ -73,7 +75,9 @@ export default function ContactsAlertsWorkspace({
   user,
   authLoading,
   onLogin,
-  getAccessToken
+  getAccessToken,
+  onDemoLogin,
+  authError
 }: ContactsAlertsWorkspaceProps) {
   const [googleContacts, setGoogleContacts] = useState<GoogleContact[]>([]);
   const [contactsLoading, setContactsLoading] = useState(false);
@@ -165,8 +169,8 @@ export default function ContactsAlertsWorkspace({
     if (!token) return;
     setIsFetchingGmail(true);
     try {
-      // Query recent emails containing alert, failover, or omninetwork_optimizer
-      const listRes = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=omninetwork_optimizer OR failover OR alert", {
+      // Query recent emails containing alert, failover, or omnieye
+      const listRes = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=omnieye OR failover OR alert", {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!listRes.ok) throw new Error("Gmail list fail");
@@ -213,6 +217,21 @@ export default function ContactsAlertsWorkspace({
     const token = getAccessToken();
     if (!token) {
       setContactsError("No OAuth access token found. Re-authentication might be needed.");
+      return;
+    }
+
+    if (token === "mock-demo-access-token-xyz123") {
+      setContactsLoading(true);
+      setContactsError(null);
+      setTimeout(() => {
+        setGoogleContacts([
+          { resourceName: "people/c1", displayName: "Alex Rivera (Lead Network Engineer)", email: "alex.rivera@omnieye.demo", phoneNumber: "+1 (555) 019-2834" },
+          { resourceName: "people/c2", displayName: "Jordan Chen (SRE Director)", email: "jordan.chen@omnieye.demo", phoneNumber: "+1 (555) 014-9988" },
+          { resourceName: "people/c3", displayName: "Taylor Vance (SecOps Specialist)", email: "taylor.vance@omnieye.demo", phoneNumber: "+1 (555) 017-4433" },
+          { resourceName: "people/c4", displayName: "Morgan Frost (Standby Gateway Admin)", email: "morgan.frost@omnieye.demo", phoneNumber: "+1 (555) 012-7711" }
+        ]);
+        setContactsLoading(false);
+      }, 600);
       return;
     }
 
@@ -403,8 +422,8 @@ export default function ContactsAlertsWorkspace({
             if (user?.email?.toLowerCase() === "dragonshaw82@gmail.com") {
               sendRealGmailNotification(
                 rule.email,
-                `[OMNINETWORK_OPTIMIZER FAILOVER ALERT] Critical stall on link ${tunnelId}`,
-                `Hello ${rule.displayName},\n\nThis is an automated network monitoring notification from OmniNetwork_Optimizer Workspace.\n\nA critical failure was simulated on connection link: ${tunnelId}.\nThe failover system has successfully engaged the backup daemon for emergency recovery.\n\nTimestamp: ${new Date().toLocaleString()}\nMonitoring Area: us-west1-active`
+                `[OMNIEYE FAILOVER ALERT] Critical stall on link ${tunnelId}`,
+                `Hello ${rule.displayName},\n\nThis is an automated network monitoring notification from OmniEye Workspace.\n\nA critical failure was simulated on connection link: ${tunnelId}.\nThe failover system has successfully engaged the backup daemon for emergency recovery.\n\nTimestamp: ${new Date().toLocaleString()}\nMonitoring Area: us-west1-active`
               ).then((res) => {
                 if (res.success) {
                   addTerminalLog("SUCCESS", `✓ Real Emergency Email sent to ${rule.displayName} via Gmail API!`);
@@ -511,6 +530,27 @@ export default function ContactsAlertsWorkspace({
                 <span className="gsi-material-button-contents">Import Google Contacts</span>
               </div>
             </button>
+
+            {authError && (
+              <div className="bg-red-500/10 border border-red-500/20 rounded p-2.5 text-left text-[11px] font-mono text-red-300 w-full animate-fade-in">
+                <p className="font-bold uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3 shrink-0" /> AUTHENTICATION ALERT
+                </p>
+                <p className="leading-relaxed text-[10px]">{authError}</p>
+              </div>
+            )}
+
+            {onDemoLogin && (
+              <div className="w-full border-t border-white/5 pt-3 mt-1">
+                <p className="text-[9px] font-mono text-gray-500 uppercase mb-2">Sandbox Environment Bypass</p>
+                <button
+                  onClick={onDemoLogin}
+                  className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-mono font-bold uppercase tracking-wider transition cursor-pointer border border-emerald-500/20 shadow-md shadow-emerald-500/5"
+                >
+                  Skip & Use Simulated Demo Mode
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex-1 flex flex-col min-h-0 space-y-4">
@@ -849,7 +889,7 @@ export default function ContactsAlertsWorkspace({
             </div>
 
             <p className="text-[10px] text-gray-400 font-mono leading-relaxed">
-              Live secure mail feed matching <code className="text-blue-300 bg-black/40 px-1 rounded">"omninetwork_optimizer OR failover OR alert"</code> directly from your personal Gmail inbox.
+              Live secure mail feed matching <code className="text-blue-300 bg-black/40 px-1 rounded">"omnieye OR failover OR alert"</code> directly from your personal Gmail inbox.
             </p>
 
             <div className="space-y-2">
